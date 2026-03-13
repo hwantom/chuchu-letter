@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A Secret Mission Letter for You 💌</title>
+</head>
+<body>
+
+    <div class="container">
+        <div class="progress-bar" id="progressBar"></div>
+        <div class="heart-container" id="heartContainer"></div>
+
+        <!-- Intro -->
+        <div id="screen-intro" class="screen active">
+            <div style="font-size: 4rem; margin-bottom: 10px;">💌</div>
+            <h1>Secret Letter<br>For You</h1>
+            <p>This letter needs 3 keys to open.<br>Can you solve the missions<br>by recalling our memories?</p>
+            <button class="btn btn-primary" onclick="app.start()">Start</button>
+            <p class="footer-note">This link is just for us.<br>Please don't share it 🤫</p>
+        </div>
+
+        <!-- Mission 1 -->
+        <div id="screen-m1" class="screen">
+            <h2>Mission 1</h2>
+            <p>Let's start with an easy one.<br><strong>Which month did we first meet?</strong></p>
+            <div class="quiz-grid">
+                <button class="btn btn-outline" onclick="app.checkM1('March')">March</button>
+                <button class="btn btn-outline" onclick="app.checkM1('June')">June</button>
+                <button class="btn btn-outline" onclick="app.checkM1('September')">September</button>
+                <button class="btn btn-outline" onclick="app.checkM1('December')">December</button>
+            </div>
+            <p id="hint-m1" class="hint-text"></p>
+        </div>
+
+        <!-- Mission 2 -->
+        <div id="screen-m2" class="screen">
+            <h2>Mission 2</h2>
+            <p>What was this word originally?<br>It's your cute nickname.</p>
+            <div class="scramble-text" style="font-size: 2.2rem;">HUCCHU</div>
+            
+            <input type="text" id="input-m2" placeholder="Type in English" autocomplete="off">
+            <button class="btn btn-primary" onclick="app.checkM2()">Check Answer</button>
+            <button class="btn btn-link" onclick="alert('Hint: Kiss sound? (C...U)')">See Hint 💡</button>
+            <p id="hint-m2" class="hint-text"></p>
+        </div>
+
+        <!-- Mission 3 -->
+        <div id="screen-m3" class="screen">
+            <h2>Mission 3</h2>
+            <p>The final key.<br>Enter our anniversary date<br>in <strong>MMDD</strong> format.</p>
+            
+            <input type="tel" id="input-m3" maxlength="4" placeholder="0000" autocomplete="off">
+            <button class="btn btn-primary" onclick="app.checkM3()">Open Letter</button>
+            <p id="hint-m3" class="hint-text"></p>
+        </div>
+
+        <!-- Final -->
+        <div id="screen-final" class="screen">
+            <h1>Dear My Love,</h1>
+            <div class="letter-content" id="letter-content">
+                <!-- Content injected via JS -->
+            </div>
+
+            <!-- PHOTO ALBUM -->
+            <div class="photo-album" id="photo-album-container">
+                <!-- Photos are injected here by JS. -->
+            </div>
+            
+            <div style="font-size: 3rem; margin: 20px 0 10px; animation: pulse 1s infinite alternate;">💖</div>
+            
+            <button class="btn btn-primary" onclick="app.toggleReply()">Write a Reply</button>
+            
+            <div class="reply-section" id="reply-section">
+                <input type="text" id="reply-input" placeholder="Write a short reply">
+                <button class="btn btn-outline" onclick="app.copyReply()">Copy</button>
+                <p class="hint-text">Copy and send it via Message!</p>
+            </div>
+
+            <button class="btn btn-link" onclick="app.reset()" style="margin-top: 20px;">Back to Start</button>
+        </div>
+    </div>
+
+    <!-- Image Modal -->
+    <div id="image-modal" class="modal">
+        <span class="modal-close" onclick="app.closeModal()">&times;</span>
+        <button class="modal-nav prev" onclick="app.prevModalImage()">&#10094;</button>
+        <img class="modal-content" id="modal-img">
+        <button class="modal-nav next" onclick="app.nextModalImage()">&#10095;</button>
+        <div style="width: 100%; display: flex; justify-content: center; z-index: 101; position: absolute; bottom: 30px;">
+            <a id="modal-download" class="modal-download" download>⬇️ Download Image</a>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURATION AREA - CUSTOMIZE HERE
+        // ==========================================
+        
+        // 1. YOUR PHOTOS
+        const PHOTO_URLS = [
+            "KakaoTalk_20260314_003109485.jpg",
+            "KakaoTalk_20260314_003109485_01.jpg",
+            "KakaoTalk_20260314_003109485_02.jpg",
+            "KakaoTalk_20260314_003109485_03.jpg",
+            "KakaoTalk_20260314_003109485_04.jpg",
+            "KakaoTalk_20260314_003109485_05.jpg",
+            "KakaoTalk_20260314_003109485_06.jpg",
+            "KakaoTalk_20260314_003109485_07.jpg",
+            "KakaoTalk_20260314_003109485_08.jpg"
+        ];
+
+        // 2. QUIZ ANSWERS
+        const CONFIG = {
+            ans1: 'September',
+            ans2: 'CHUCHU',
+            ans3: '0912',
+            maxAttempts: 5
+        };
+
+        // 3. LETTER CONTENT
+        const LETTER = {
+            p1: `<b>Hey babeeee</b><br>
+                 I prepared this small event. So sorry that I couldn't spend whole together with you today🥺`,
+            p2: `<b>Do you know?</b><br>
+                 How much I love when I am walking with you, holding your hand, hugging you, and staring at you? Because you are by my side my world is always like warm spring.`,
+            p3: `<b>And lastly...</b><br>
+                 I want to be with you on the upcoming White Day and all the days after.<br>But before that...<br><br>
+                 <span style="color:#ff6f61; font-weight:bold; font-size:1.2rem;">Will you be my valentine? 😘</span>`
+        };
+
+        // ==========================================
+        // APP LOGIC
+        // ==========================================
+
+        const app = {
+            state: {
+                step: 0, // 0:intro, 1:m1, 2:m2, 3:m3, 4:final
+                m3Fails: 0,
+                currentPhotoIndex: 0
+            },
+
+            init() {
+                const saved = localStorage.getItem('v_letter_state');
+                if (saved) {
+                    this.state = JSON.parse(saved);
+                }
+                this.render();
+                this.initSwipe();
+            },
+
+            save() {
+                localStorage.setItem('v_letter_state', JSON.stringify(this.state));
+                this.render();
+            },
+
+            start() {
+                this.state.step = 1;
+                this.save();
+            },
+
+            render() {
+                // Hide all screens
+                document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+                
+                // Show current screen
+                let currentId = 'screen-intro';
+                let progress = 0;
+
+                if (this.state.step === 1) { currentId = 'screen-m1'; progress = 25; }
+                else if (this.state.step === 2) { currentId = 'screen-m2'; progress = 50; }
+                else if (this.state.step === 3) { currentId = 'screen-m3'; progress = 75; }
+                else if (this.state.step === 4) { 
+                    currentId = 'screen-final'; 
+                    progress = 100; 
+                    this.renderLetter();
+                    this.renderAlbum(); // Render the photos
+                    this.startRain();
+                }
+
+                document.getElementById(currentId).classList.add('active');
+                document.getElementById('progressBar').style.width = progress + '%';
+            },
+
+            // Mission 1
+            checkM1(val) {
+                const hintEl = document.getElementById('hint-m1');
+                if (val === CONFIG.ans1) {
+                    alert("Correct! You found the first piece 🥰");
+                    this.state.step = 2;
+                    this.save();
+                } else {
+                    this.shake(hintEl);
+                    hintEl.textContent = "Not quite... Think again! (Hint: It's in the autumn 🍂)";
+                }
+            },
+
+            // Mission 2
+            checkM2() {
+                const input = document.getElementById('input-m2');
+                const hintEl = document.getElementById('hint-m2');
+                const val = input.value.toUpperCase().replace(/\s/g, '');
+
+                if (val === CONFIG.ans2) {
+                    alert("Correct! You are my cute Chuchu 💕");
+                    this.state.step = 3;
+                    this.save();
+                } else {
+                    this.shake(input);
+                    hintEl.textContent = "Wrong 😢 Check the spelling!";
+                }
+            },
+
+            // Mission 3
+            checkM3() {
+                const input = document.getElementById('input-m3');
+                const hintEl = document.getElementById('hint-m3');
+                const val = input.value.replace(/\s/g, '');
+
+                if (val === CONFIG.ans3) {
+                    this.state.step = 4;
+                    this.save();
+                } else {
+                    this.state.m3Fails++;
+                    this.shake(input);
+                    
+                    if (this.state.m3Fails >= CONFIG.maxAttempts) {
+                        hintEl.textContent = `Hint: ${CONFIG.ans3.substring(0,2)}.. Month first!`;
+                    } else {
+                        hintEl.textContent = `Wrong 😢 (Attempts: ${this.state.m3Fails})`;
+                    }
+                    this.save(); // Save fail count
+                }
+            },
+
+            // Utilities
+            shake(el) {
+                el.classList.add('shake-anim');
+                setTimeout(() => el.classList.remove('shake-anim'), 400);
+            },
+
+            renderLetter() {
+                const container = document.getElementById('letter-content');
+                container.innerHTML = '';
+                const parts = [LETTER.p1, LETTER.p2, LETTER.p3];
+                
+                parts.forEach((html, i) => {
+                    const div = document.createElement('div');
+                    div.className = 'letter-part';
+                    div.innerHTML = html;
+                    div.style.animationDelay = `${i * 2}s`;
+                    div.style.animationFillMode = 'both';
+                    container.appendChild(div);
+                });
+            },
+            
+            renderAlbum() {
+                const container = document.getElementById('photo-album-container');
+                if (!container) return;
+                
+                // Generate HTML from PHOTO_URLS config
+                container.innerHTML = PHOTO_URLS.map((url, idx) => `
+                    <div class="photo-card" onclick="app.openModal(${idx})" style="cursor: pointer;">
+                        <img src="${url}" alt="Memory ${idx + 1}">
+                    </div>
+                `).join('');
+            },
+
+            openModal(idx) {
+                this.state.currentPhotoIndex = idx;
+                const modal = document.getElementById('image-modal');
+                const modalImg = document.getElementById('modal-img');
+                const downloadLink = document.getElementById('modal-download');
+                
+                const url = PHOTO_URLS[idx];
+                modal.classList.add('active');
+                modalImg.src = url;
+                downloadLink.href = url;
+            },
+
+            nextModalImage() {
+                let nextIdx = this.state.currentPhotoIndex + 1;
+                if (nextIdx >= PHOTO_URLS.length) nextIdx = 0;
+                this.openModal(nextIdx);
+            },
+            
+            prevModalImage() {
+                let prevIdx = this.state.currentPhotoIndex - 1;
+                if (prevIdx < 0) prevIdx = PHOTO_URLS.length - 1;
+                this.openModal(prevIdx);
+            },
+
+            closeModal() {
+                const modal = document.getElementById('image-modal');
+                modal.classList.remove('active');
+            },
+
+            initSwipe() {
+                const modal = document.getElementById('image-modal');
+                let touchstartX = 0;
+                let touchendX = 0;
+
+                modal.addEventListener('touchstart', e => {
+                    touchstartX = e.changedTouches[0].screenX;
+                });
+
+                modal.addEventListener('touchend', e => {
+                    touchendX = e.changedTouches[0].screenX;
+                    this.handleSwipe(touchstartX, touchendX);
+                });
+            },
+
+            handleSwipe(start, end) {
+                const threshold = 50; // Minimum swipe distance
+                if (end < start - threshold) {
+                    this.nextModalImage(); // Swiped left
+                }
+                if (end > start + threshold) {
+                    this.prevModalImage(); // Swiped right
+                }
+            },
+
+            toggleReply() {
+                const box = document.getElementById('reply-section');
+                const isHidden = window.getComputedStyle(box).display === 'none';
+                box.style.display = isHidden ? 'block' : 'none';
+                if (isHidden) document.getElementById('reply-input').focus();
+            },
+
+            async copyReply() {
+                const input = document.getElementById('reply-input');
+                const text = input.value.trim();
+                if (!text) return alert("Please write something!");
+                
+                if (navigator.share) {
+                    try {
+                        await navigator.share({
+                            title: 'Reply to Secret Letter',
+                            text: text
+                        });
+                        return;
+                    } catch (err) {
+                        console.log('Share failed or was cancelled', err);
+                    }
+                }
+                
+                // Fallback to copy
+                input.select();
+                try {
+                    navigator.clipboard.writeText(text);
+                    alert("Copied! Send it to me 😘");
+                } catch(e) {
+                    document.execCommand('copy');
+                    alert("Copied! Paste it in our chat 😘");
+                }
+            },
+
+            reset() {
+                if (confirm('Do you really want to restart?')) {
+                    localStorage.removeItem('v_letter_state');
+                    location.reload();
+                }
+            },
+
+            startRain() {
+                const container = document.getElementById('heartContainer');
+                if (container.children.length > 0) return; // Already started
+                
+                setInterval(() => {
+                    const h = document.createElement('div');
+                    h.innerHTML = '❤️';
+                    h.className = 'heart';
+                    h.style.left = Math.random() * 100 + '%';
+                    h.style.animationDuration = (Math.random() * 2 + 3) + 's';
+                    h.style.fontSize = (Math.random() * 20 + 10) + 'px';
+                    container.appendChild(h);
+                    
+                    setTimeout(() => h.remove(), 5000);
+                }, 300);
+            }
+        };
+
+        window.onload = () => app.init();
+    </script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
